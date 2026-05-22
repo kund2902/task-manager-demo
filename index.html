@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Manager – Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #151820;
+    --border: #252a36;
+    --accent: #7ee787;
+    --accent2: #58a6ff;
+    --warn: #f85149;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --pending: #d29922;
+    --done: #3fb950;
+    --radius: 12px;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+
+  .app-wrapper {
+    width: 100%;
+    max-width: 860px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+  .header h1 {
+    font-family: var(--sans);
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header p { color: var(--muted); font-size: 0.82rem; margin-top: 6px; }
+
+  /* ── Layout ── */
+  .layout { display: grid; grid-template-columns: 280px 1fr; gap: 20px; }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--sans);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-header .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ── Auth Panel ── */
+  .auth-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .auth-tab {
+    flex: 1; padding: 12px; text-align: center;
+    font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    color: var(--muted); border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .auth-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .auth-form { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .field label { display: block; font-size: 0.7rem; color: var(--muted); margin-bottom: 5px; letter-spacing: 1px; text-transform: uppercase; }
+  .field input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 12px; color: var(--text);
+    font-family: var(--mono); font-size: 0.85rem;
+    outline: none; transition: border-color 0.2s;
+  }
+  .field input:focus { border-color: var(--accent2); }
+
+  .btn {
+    padding: 10px 18px; border-radius: 8px; border: none; cursor: pointer;
+    font-family: var(--mono); font-size: 0.82rem; font-weight: 600;
+    transition: all 0.15s; letter-spacing: 0.5px;
+  }
+  .btn-primary { background: var(--accent); color: #0d1117; }
+  .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-danger { background: transparent; border: 1px solid var(--warn); color: var(--warn); }
+  .btn-danger:hover { background: var(--warn); color: white; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+  .btn-ghost:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .msg { font-size: 0.75rem; padding: 8px 12px; border-radius: 6px; display: none; }
+  .msg.ok  { background: #1a3626; color: var(--done); display: block; }
+  .msg.err { background: #3d1c1c; color: var(--warn); display: block; }
+
+  /* ── Logged-in sidebar ── */
+  .user-badge { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .user-badge .username { font-family: var(--sans); font-weight: 700; font-size: 1rem; color: var(--accent); }
+  .user-badge .sub { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+  .sidebar-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .stat { text-align: center; }
+  .stat .num { font-family: var(--sans); font-size: 1.6rem; font-weight: 800; }
+  .stat .lbl { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .stat.pending .num { color: var(--pending); }
+  .stat.done .num   { color: var(--done); }
+
+  .sidebar-menu { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .menu-item {
+    padding: 9px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 0.78rem; color: var(--muted);
+    transition: all 0.15s; display: flex; align-items: center; gap: 10px;
+  }
+  .menu-item:hover, .menu-item.active { background: var(--border); color: var(--text); }
+  .menu-item .icon { font-size: 1rem; width: 20px; text-align: center; }
+
+  /* ── Main task panel ── */
+  .main-panel { display: flex; flex-direction: column; }
+
+  .add-task-bar { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; }
+  .add-task-bar input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 14px; color: var(--text);
+    font-family: var(--mono); font-size: 0.85rem; outline: none;
+    transition: border-color 0.2s;
+  }
+  .add-task-bar input:focus { border-color: var(--accent); }
+
+  .tasks-list { flex: 1; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 380px; }
+
+  .task-item {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px;
+    display: grid; grid-template-columns: 28px 1fr auto;
+    align-items: center; gap: 12px;
+    animation: slideIn 0.25s ease;
+    transition: border-color 0.2s;
+  }
+  .task-item:hover { border-color: var(--border); }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .task-item.completed { opacity: 0.55; }
+  .task-item.completed .task-desc { text-decoration: line-through; color: var(--muted); }
+
+  .task-check {
+    width: 22px; height: 22px; border-radius: 6px;
+    border: 2px solid var(--border); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; transition: all 0.15s; flex-shrink: 0;
+  }
+  .task-check:hover { border-color: var(--done); }
+  .task-check.checked { background: var(--done); border-color: var(--done); color: #0d1117; }
+
+  .task-info .task-desc { font-size: 0.85rem; color: var(--text); margin-bottom: 3px; }
+  .task-info .task-meta { font-size: 0.65rem; color: var(--muted); display: flex; gap: 10px; }
+  .badge {
+    padding: 1px 7px; border-radius: 20px; font-size: 0.65rem; font-weight: 600;
+  }
+  .badge.pending  { background: #2d2208; color: var(--pending); }
+  .badge.complete { background: #1a3626; color: var(--done); }
+
+  .task-del { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 4px; border-radius: 6px; transition: all 0.15s; }
+  .task-del:hover { color: var(--warn); background: #3d1c1c20; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+  .empty-state .icon { font-size: 2.5rem; margin-bottom: 10px; opacity: 0.4; }
+  .empty-state p { font-size: 0.8rem; }
+
+  /* ── Login required overlay ── */
+  .locked { padding: 40px 20px; text-align: center; color: var(--muted); }
+  .locked .lock-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.3; }
+  .locked p { font-size: 0.8rem; margin-bottom: 16px; }
+
+  /* ── Footer ── */
+  .footer { margin-top: 24px; text-align: center; font-size: 0.7rem; color: var(--muted); }
+  .footer span { color: var(--accent); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <div class="header">
+    <h1>⬡ TaskManager</h1>
+    <p>Secure · File-backed · Per-user isolation · SHA-256 authentication</p>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT SIDEBAR -->
+    <div id="sidebarPanel" class="panel">
+      <!-- Auth state -->
+      <div id="authState">
+        <div class="auth-tabs">
+          <div class="auth-tab active" onclick="switchTab('login')">Login</div>
+          <div class="auth-tab" onclick="switchTab('register')">Register</div>
+        </div>
+
+        <div id="loginForm" class="auth-form">
+          <div class="field">
+            <label>Username</label>
+            <input type="text" id="loginUser" placeholder="your_username">
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input type="password" id="loginPass" placeholder="••••••••">
+          </div>
+          <div id="loginMsg" class="msg"></div>
+          <button class="btn btn-primary" onclick="doLogin()">Login →</button>
+        </div>
+
+        <div id="registerForm" class="auth-form" style="display:none">
+          <div class="field">
+            <label>Username</label>
+            <input type="text" id="regUser" placeholder="choose_username">
+          </div>
+          <div class="field">
+            <label>Password (min 6 chars)</label>
+            <input type="password" id="regPass" placeholder="••••••••">
+          </div>
+          <div class="field">
+            <label>Confirm Password</label>
+            <input type="password" id="regPass2" placeholder="••••••••">
+          </div>
+          <div id="regMsg" class="msg"></div>
+          <button class="btn btn-primary" onclick="doRegister()">Create Account →</button>
+        </div>
+      </div>
+
+      <!-- Logged-in state -->
+      <div id="loggedState" style="display:none">
+        <div class="user-badge">
+          <div class="username" id="loggedUsername">—</div>
+          <div class="sub">Logged in</div>
+        </div>
+        <div class="sidebar-stats">
+          <div class="stat pending"><div class="num" id="statPending">0</div><div class="lbl">Pending</div></div>
+          <div class="stat done"><div class="num" id="statDone">0</div><div class="lbl">Done</div></div>
+        </div>
+        <div class="sidebar-menu">
+          <div class="menu-item active"><span class="icon">📋</span> My Tasks</div>
+          <div class="menu-item" onclick="doLogout()"><span class="icon">↩</span> Logout</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT MAIN PANEL -->
+    <div class="panel main-panel">
+      <div class="panel-header"><span class="dot"></span> Tasks</div>
+
+      <div id="lockedState" class="locked">
+        <div class="lock-icon">🔒</div>
+        <p>Please log in or register to manage your tasks.</p>
+      </div>
+
+      <div id="taskState" style="display:none; flex-direction:column; flex:1;">
+        <div class="add-task-bar">
+          <input type="text" id="newTaskInput" placeholder="What needs to be done?" onkeydown="if(event.key==='Enter') addTask()">
+          <button class="btn btn-primary" onclick="addTask()">+ Add</button>
+        </div>
+        <div class="tasks-list" id="taskList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Built with <span>Python</span> · File-based JSON storage · SHA-256 password hashing
+  </div>
+</div>
+
+<script>
+  // ── In-memory "database" (simulates file storage) ──────────────────────
+  const DB = {
+    users: JSON.parse(localStorage.getItem('tm_users') || '{}'),
+    tasks: JSON.parse(localStorage.getItem('tm_tasks') || '{}'),
+    save() {
+      try {
+        localStorage.setItem('tm_users', JSON.stringify(this.users));
+        localStorage.setItem('tm_tasks', JSON.stringify(this.tasks));
+      } catch(e) {}
+    }
+  };
+
+  let currentUser = null;
+
+  // ── Helpers ─────────────────────────────────────────────────────────────
+  async function hashPassword(pw) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  function uid() {
+    return Math.random().toString(36).substr(2,8).toUpperCase();
+  }
+
+  function showMsg(id, text, type) {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = 'msg ' + type;
+    setTimeout(() => { el.className = 'msg'; }, 3000);
+  }
+
+  // ── Auth ─────────────────────────────────────────────────────────────────
+  function switchTab(tab) {
+    document.getElementById('loginForm').style.display   = tab === 'login'    ? 'flex' : 'none';
+    document.getElementById('registerForm').style.display = tab === 'register' ? 'flex' : 'none';
+    document.querySelectorAll('.auth-tab').forEach((el, i) => {
+      el.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
+    });
+  }
+
+  async function doLogin() {
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value;
+    if (!u || !p) { showMsg('loginMsg', 'Please fill in both fields.', 'err'); return; }
+    if (!DB.users[u]) { showMsg('loginMsg', "Username not found.", 'err'); return; }
+    const h = await hashPassword(p);
+    if (DB.users[u].hash !== h) { showMsg('loginMsg', 'Incorrect password.', 'err'); return; }
+    setLoggedIn(u);
+  }
+
+  async function doRegister() {
+    const u = document.getElementById('regUser').value.trim();
+    const p = document.getElementById('regPass').value;
+    const p2 = document.getElementById('regPass2').value;
+    if (!u) { showMsg('regMsg', 'Username cannot be empty.', 'err'); return; }
+    if (DB.users[u]) { showMsg('regMsg', `Username '${u}' already taken.`, 'err'); return; }
+    if (p.length < 6) { showMsg('regMsg', 'Password must be at least 6 characters.', 'err'); return; }
+    if (p !== p2) { showMsg('regMsg', 'Passwords do not match.', 'err'); return; }
+    const h = await hashPassword(p);
+    DB.users[u] = { hash: h, createdAt: new Date().toISOString() };
+    DB.tasks[u] = [];
+    DB.save();
+    showMsg('regMsg', `Account created! Logging in…`, 'ok');
+    setTimeout(() => setLoggedIn(u), 800);
+  }
+
+  function setLoggedIn(u) {
+    currentUser = u;
+    if (!DB.tasks[u]) DB.tasks[u] = [];
+    document.getElementById('authState').style.display   = 'none';
+    document.getElementById('loggedState').style.display = 'block';
+    document.getElementById('loggedUsername').textContent = u;
+    document.getElementById('lockedState').style.display  = 'none';
+    document.getElementById('taskState').style.display    = 'flex';
+    renderTasks();
+  }
+
+  function doLogout() {
+    currentUser = null;
+    document.getElementById('authState').style.display   = 'block';
+    document.getElementById('loggedState').style.display = 'none';
+    document.getElementById('lockedState').style.display = 'block';
+    document.getElementById('taskState').style.display   = 'none';
+    document.getElementById('loginUser').value = '';
+    document.getElementById('loginPass').value = '';
+    switchTab('login');
+  }
+
+  // ── Tasks ────────────────────────────────────────────────────────────────
+  function getTasks() { return DB.tasks[currentUser] || []; }
+  function saveTasks(tasks) { DB.tasks[currentUser] = tasks; DB.save(); }
+
+  function addTask() {
+    const input = document.getElementById('newTaskInput');
+    const desc = input.value.trim();
+    if (!desc) return;
+    const tasks = getTasks();
+    tasks.unshift({
+      id: uid(),
+      description: desc,
+      status: 'Pending',
+      createdAt: new Date().toLocaleString()
+    });
+    saveTasks(tasks);
+    input.value = '';
+    renderTasks();
+  }
+
+  function toggleTask(id) {
+    const tasks = getTasks();
+    const t = tasks.find(t => t.id === id);
+    if (t) t.status = t.status === 'Completed' ? 'Pending' : 'Completed';
+    saveTasks(tasks);
+    renderTasks();
+  }
+
+  function deleteTask(id) {
+    saveTasks(getTasks().filter(t => t.id !== id));
+    renderTasks();
+  }
+
+  function renderTasks() {
+    const tasks = getTasks();
+    const pending  = tasks.filter(t => t.status === 'Pending').length;
+    const done     = tasks.filter(t => t.status === 'Completed').length;
+    document.getElementById('statPending').textContent = pending;
+    document.getElementById('statDone').textContent    = done;
+
+    const list = document.getElementById('taskList');
+    if (!tasks.length) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>No tasks yet. Add one above!</p></div>`;
+      return;
+    }
+
+    list.innerHTML = tasks.map(t => {
+      const done = t.status === 'Completed';
+      return `
+        <div class="task-item ${done ? 'completed' : ''}">
+          <div class="task-check ${done ? 'checked' : ''}" onclick="toggleTask('${t.id}')">
+            ${done ? '✓' : ''}
+          </div>
+          <div class="task-info">
+            <div class="task-desc">${escHtml(t.description)}</div>
+            <div class="task-meta">
+              <span class="badge ${done ? 'complete' : 'pending'}">${t.status}</span>
+              <span>${t.id}</span>
+              <span>${t.createdAt}</span>
+            </div>
+          </div>
+          <button class="task-del" onclick="deleteTask('${t.id}')" title="Delete">✕</button>
+        </div>`;
+    }).join('');
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // Pre-populate a demo user
+  (async () => {
+    if (!DB.users['demo']) {
+      const h = await hashPassword('demo123');
+      DB.users['demo'] = { hash: h, createdAt: new Date().toISOString() };
+      DB.tasks['demo'] = [
+        { id:'A1B2C3D4', description:'Complete the Python project', status:'Completed', createdAt:'5/20/2025, 9:00 AM' },
+        { id:'E5F6G7H8', description:'Write project writeup', status:'Completed', createdAt:'5/20/2025, 10:15 AM' },
+        { id:'I9J0K1L2', description:'Submit assignment on portal', status:'Pending', createdAt:'5/20/2025, 11:30 AM' },
+        { id:'M3N4O5P6', description:'Review unit test results', status:'Pending', createdAt:'5/21/2025, 9:00 AM' },
+      ];
+      DB.save();
+    }
+  })();
+</script>
+</body>
+</html>
